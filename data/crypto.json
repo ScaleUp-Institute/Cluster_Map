@@ -2,9 +2,9 @@
  "v": 1,
  "kdf": "PBKDF2-SHA256",
  "iter": 600000,
- "salt": "BUGzqo3eSaNxu51SePFGDQ==",
+ "salt": "fZMIdK4CLn1jtzDXX0aioQ==",
  "checkText": "scaleup-map-2026",
- "check": "KJUdIg1xRdVCQGWTmEmo9Gf1J09sxMplM1YUio1my3NCfA3MlkyPxYpprGE=",
+ "check": "mxXZkVV9gjKDeuxNqHegXN9dtmxxV4YOv1PgEx0Cr1fmkYKE9JgqNHFAV6g=",
  "files": {
   "data/master.json": "data/master.json.enc",
   "data/constituencies.json": "data/constituencies.json.enc",
