@@ -4,7 +4,7 @@
  "iter": 600000,
  "salt": "gd8OJ7hbGB7ihmEUJkh5iw==",
  "checkText": "scaleup-map-2026",
- "check": "s8DmblI0x4chLn+bcTZJ643R9mAtBHP1OMc4labhvYpqE/xM8FznhMI3E5Q=",
+ "check": "NbHC6quCqvO2ELPDb4K2K8qp81YWjX/3o2aO6nLTo3rXD6ZLjondKPjKKHU=",
  "files": {
   "data/master.json": "data/master.json.enc",
   "data/constituencies.json": "data/constituencies.json.enc",
