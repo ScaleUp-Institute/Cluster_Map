@@ -7,7 +7,7 @@
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css" />
-  <link rel="stylesheet" href="css/styles.css?v=79" />
+  <link rel="stylesheet" href="css/styles.css?v=80" />
 </head>
 <body>
 <div class="app">
@@ -151,6 +151,19 @@
              they sit in size: a region holds many councils, a council holds a few
              seats. The two levels are the same geography at two scales, so they
              share one control rather than becoming two rail sections. -->
+        <!-- The scaleups outside the twelve sectors. Dots and a count only:
+             they feed no chart, table or total anywhere else in the tool. -->
+        <section class="rail-sec collapsible" data-group="other" id="otherSec" hidden>
+          <button class="sec-head sec-toggle" type="button"><h2>Other sectors</h2><span class="chev">▾</span></button>
+          <div class="sec-body">
+            <button type="button" class="toggle-row toggle-btn" id="otherBtn" aria-pressed="true">
+              <span class="tl"><span class="name">Show other sectors</span><span class="meta" id="otherMeta"></span></span>
+              <span class="key"></span>
+            </button>
+            <div class="rail-hint" id="otherHint"></div>
+          </div>
+        </section>
+
         <section class="rail-sec collapsible collapsed" data-group="councils">
           <button class="sec-head sec-toggle" type="button"><h2>Councils &amp; city regions</h2><span class="chev">▾</span></button>
           <div class="sec-body">
@@ -572,6 +585,6 @@
 
   <!-- Controller (dashboard + map) -->
   <script src="js/gate.js?v=af889295"></script>
-<script src="js/app.js?v=79"></script>
+<script src="js/app.js?v=80"></script>
 </body>
 </html>

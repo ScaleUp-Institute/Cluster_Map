@@ -34,6 +34,9 @@ const EMP_STOPS  = [0, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000
 const GROWTH_STOPS = [-Infinity, -25, 0, 10, 20, 30, 50, 100, 200, Infinity];
 
 const NOISE_COLOR = '#aab6c0';
+/* The Other group. Deliberately outside SECTOR_COLORS: it is not a sector,
+   and must not appear in a legend, a chart or a hull. */
+const OTHER_DOT = '#8aa0ae';
 
 /* One glyph per sector for the rail chips and the map legend. Stroke-only on a
    16px box, drawn in the sector's own colour, so a chip reads at a glance
@@ -272,6 +275,10 @@ const S = {
      filters reads _areaSet, so neither level needs its own test. */
   areaData:null, areaLevel:'off', areaQuery:'', selArea:null, _areaSet:null,
   coQuery:'',
+  /* The scaleups outside the twelve sectors: plotted and counted, and read by
+     nothing that aggregates. Kept in their own list rather than as a
+     thirteenth sector precisely so they cannot reach a chart by accident. */
+  other:[], otherOn:true, otherUnmappable:0,
   ccMode:'seats', ccSeats:new Set(), ccParties:new Set(),
   detailOpen:false, detailUserClosed:false
 };
@@ -440,7 +447,7 @@ const DotLayer = L.Layer.extend({
            few hundred dots rather than 19,000, so there it gets full weight. */
         const r = fem ? 2.5 : (isNoise ? (scoped()?2.6:2.2) : (byS ? 2.9 : (sel ? 2.7 : 1.9)));
         ctx.beginPath(); ctx.arc(pt.x,pt.y, r, 0, 6.283);
-        ctx.fillStyle = fem ? FEM_DOT : (byS ? p.color : BASE_DOT);
+        ctx.fillStyle = p.other ? OTHER_DOT : (fem ? FEM_DOT : (byS ? p.color : BASE_DOT));
         // Base layer (no sector) is a light, even wash; sector view is bold + outlined.
         ctx.globalAlpha = fem ? 0.95 : (isNoise ? (scoped()?0.92:0.8) : (byS ? 0.95 : (sel ? 0.92 : 0.4)));
         ctx.fill();
@@ -528,6 +535,17 @@ getJSON('data/master.json').then(M=>{
      because M is this callback's parameter, and stampOk() runs much later,
      when constituencies.json or areas.json is fetched. */
   S.rowStamp=(M.meta&&M.meta.rowStamp)||null;
+  /* Columnar like the companies, and deliberately a different shape so it can
+     never be passed to something expecting a company. */
+  (function(){
+    const OF=M.otherFields||[], oi={};
+    OF.forEach((k,i)=>{ oi[k]=i; });
+    S.other=(M.other||[]).map(r=>({
+      num:r[oi.num], name:r[oi.name], lat:r[oi.lat], lng:r[oi.lng],
+      region:(r[oi.region]>=0 && M.regions[r[oi.region]])||null,
+      employees:r[oi.employees]||0, turnover:r[oi.turnover]||0 }));
+    S.otherUnmappable=(M.meta&&M.meta.unmappable)||0;
+  })();
   // A region build announces itself here; see SCOPE above.
   const sc=(M.meta&&M.meta.scope)||null;
   if(sc && sc.region){ SCOPE_REGION=sc.region; SCOPE_LABEL=sc.label||regionShort(sc.region); }
@@ -705,7 +723,12 @@ function renderMap(){
   // you only knew they were there by hovering one. Flagged so the dot layer
   // gives them the weight a selection deserves.
   S.dotsAreSelection = pinMode && !useMarkers;
-  dotLayer.setData((S.displayMode==='polygons' || !showDots) ? [] : dotRows);
+  /* Appended as plain points with no sector, so the canvas draws them in the
+     neutral base colour and they can never be mistaken for a sector dot. */
+  const otherPts=otherVisible().map(o=>({lat:o.lat, lng:o.lng, noise:false,
+                                          color:OTHER_DOT, other:true}));
+  dotLayer.setData((S.displayMode==='polygons' || !showDots)
+    ? otherPts : dotRows.concat(otherPts));
   // The sector legend and the Points/Polygons/Both switch both only describe the
   // sector cluster layer, so neither is meaningful until a sector is selected.
   const lgEl=$('legend'); if(lgEl) lgEl.style.display = S.selSectors.size ? '' : 'none';
@@ -1119,7 +1142,11 @@ function renderDetail(){
   else if(selCon){ name=selCon.name; kicker=selCon.gov?'Government-held seat':'Constituency'; }
   else if(regs.length===1){ name=regionShort(regs[0]); kicker='Region'; }
   else if(regs.length>1){ name=regs.length+' regions'; kicker='Regions'; }
-  const sub=[nf(s.n)+' companies'];
+  /* Lead with every scaleup on the map, not just the analysed twelve
+     sectors, and show the split underneath so neither number is a surprise. */
+  const otherN=otherVisible().length;
+  const sub=[nf(s.n+otherN)+' companies'];
+  if(otherN) sub.push(nf(s.n)+' in 12 sectors · '+nf(otherN)+' other');
   if(S.selSectors.size) sub.push(S.selSectors.size+' of '+S.sectors.length+' sectors');
   if(investorActive()){ const l=investorFilterLabel(); if(l) sub.push(l); }
   if(S.fundAny) sub.push('funded');
@@ -1919,6 +1946,7 @@ function onFilterChange(o){ o=o||{};
   if(o.region) renderRegionBoundary(); renderEco();
   if(S.conMode!=='off') styleConSelection();
   if(S.areaLevel!=='off') styleAreaSelection();
+  syncOtherBtn();
   refreshPrimes(); refreshProcurement();
   // A geographic selection changes what the tabs are drawn from, so whichever
   // one is open has to be redrawn with it rather than waiting to be revisited.
@@ -2034,8 +2062,11 @@ function boot(){
       const b=e.target.closest('button[data-k]'); if(b) clearFilter(b.dataset.k); });
     makeBarDraggable(abar);
   }
-  labelFundingCounts(); syncOriginHint();
+  labelFundingCounts(); syncOriginHint(); syncOtherBtn();
   watchForNewBuild();
+  const otherBtn=$('otherBtn');
+  if(otherBtn) otherBtn.addEventListener('click',()=>{
+    S.otherOn=!S.otherOn; syncOtherBtn(); onFilterChange(); });
   const coSearch=$('coSearch');
   if(coSearch) coSearch.addEventListener('input',()=>{
     S.coQuery=coSearch.value; renderCompanyList(); });
@@ -2436,6 +2467,48 @@ function renderCompanyList(){
     ? 'Showing the first '+nf(CO_PAGE)+' of '+nf(all.length)+
       '. Pick a sector above, or search, to narrow it.'
     : (all.length ? 'All '+nf(all.length)+' shown.' : '');
+}
+
+/* ============================================ SCALEUPS OUTSIDE THE 12 SECTORS
+   The map used to show 19,138 and read as though that were every UK scaleup.
+   It is the twelve sectors: the Datacity export carried 15,868 companies and
+   5,020 of them mapped onto no sector at all -- restaurants, hotels, health
+   and social care, personal services. Those are plotted here and counted in
+   the headline, and reach nothing else.
+
+   The only filter they answer to is region, which is a map control rather
+   than analysis. A sector, investor, funding or size filter is a question
+   about data these companies do not have, so when one is active they are
+   taken off rather than silently implied to match it. */
+function otherActive(){
+  return S.otherOn && S.other.length && !S.selSectors.size && !investorActive()
+         && !S.femOnly && !S.fundAny && !sizeActive()
+         && S.selCon==null && S.selArea==null;
+}
+function otherVisible(){
+  if(!otherActive()) return [];
+  if(!S.selRegions.size) return S.other;
+  return S.other.filter(o=>o.region && S.selRegions.has(o.region));
+}
+/* The headline the panel leads with: the twelve sectors plus the rest, which
+   is the number that answers "how many scaleups are there". */
+function totalScaleups(mapped){
+  return mapped + otherVisible().length;
+}
+function syncOtherBtn(){
+  const sec=$('otherSec'); if(!sec) return;
+  sec.hidden = !S.other.length || scoped();
+  const b=$('otherBtn');
+  if(b) b.setAttribute('aria-pressed', S.otherOn?'true':'false');
+  const m=$('otherMeta');
+  if(m) m.textContent=nf(S.other.length)+' companies, dots and counts only';
+  const h=$('otherHint');
+  if(h) h.innerHTML='Scaleups whose industry falls outside the twelve sectors '+
+    'the map analyses, mostly hospitality, health and social care, and personal '+
+    'services. They are <strong>counted but not analysed</strong>: no sector, '+
+    'cluster, investor or funding figure includes them.'+
+    (S.otherUnmappable? ' A further '+nf(S.otherUnmappable)+' known scaleups '+
+      'carry no location at all and cannot be drawn.' : '');
 }
 
 /* ---- tab switching ---- */
