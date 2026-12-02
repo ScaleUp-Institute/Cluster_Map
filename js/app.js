@@ -1144,7 +1144,7 @@ function renderDetail(){
   else if(regs.length>1){ name=regs.length+' regions'; kicker='Regions'; }
   /* Lead with every scaleup on the map, not just the analysed twelve
      sectors, and show the split underneath so neither number is a surprise. */
-  const otherN=otherVisible().length;
+  const o=otherAgg(), otherN=o.n;
   const sub=[nf(s.n+otherN)+' companies'];
   if(otherN) sub.push(nf(s.n)+' in 12 sectors · '+nf(otherN)+' other');
   if(S.selSectors.size) sub.push(S.selSectors.size+' of '+S.sectors.length+' sectors');
@@ -1168,8 +1168,16 @@ function renderDetail(){
   }
   $('detailReset').hidden=!hasActiveFilter();
 
-  $('statGrid').innerHTML=[['Companies',nf(s.n),''],['Employees',compact(s.emp),''],['Turnover',money(s.turn),'aggregate'],
-    ['Investment',money(s.inv),'equity raised'],['IUK funding',money(s.iuk),'grants'],['Women-led',s.femPct.toFixed(1)+'%','of companies']]
+  /* Three tiles cover every scaleup on the map; three cover the twelve
+     sectors only, and say so rather than letting a reader assume otherwise. */
+  const only12 = otherN ? ', 12 sectors' : '';
+  $('statGrid').innerHTML=[
+    ['Companies', nf(s.n+otherN), otherN?'incl. '+nf(otherN)+' other':''],
+    ['Employees', compact(s.emp+o.emp), otherN?'incl. '+compact(o.emp)+' other':''],
+    ['Turnover', money(s.turn+o.turn), otherN?'incl. '+money(o.turn)+' other':'aggregate'],
+    ['Investment', money(s.inv), 'equity raised'+only12],
+    ['IUK funding', money(s.iuk), 'grants'+only12],
+    ['Women-led', s.femPct.toFixed(1)+'%', 'of companies'+only12]]
     .map(c=>'<div class="stat"><div class="lab">'+c[0]+'</div><div class="val">'+c[1]+'</div>'+(c[2]?'<div class="sub">'+c[2]+'</div>':'')+'</div>').join('');
 
   // sector mix — map-embedded mini doughnut
@@ -2490,6 +2498,15 @@ function otherVisible(){
   if(!S.selRegions.size) return S.other;
   return S.other.filter(o=>o.region && S.selRegions.has(o.region));
 }
+/* What the visible Other dots add up to. Only the three measures these
+   companies actually carry: a count, a headcount and a turnover. There is no
+   equity, grant or women-led record for any of them, and a missing record is
+   not a zero, so those three tiles stay twelve-sector figures. */
+function otherAgg(){
+  const v=otherVisible(); let emp=0, turn=0;
+  for(const o of v){ emp+=o.employees; turn+=o.turnover; }
+  return {n:v.length, emp:emp, turn:turn};
+}
 /* The headline the panel leads with: the twelve sectors plus the rest, which
    is the number that answers "how many scaleups are there". */
 function totalScaleups(mapped){
@@ -2501,12 +2518,15 @@ function syncOtherBtn(){
   const b=$('otherBtn');
   if(b) b.setAttribute('aria-pressed', S.otherOn?'true':'false');
   const m=$('otherMeta');
-  if(m) m.textContent=nf(S.other.length)+' companies, dots and counts only';
+  if(m) m.textContent=nf(S.other.length)+' companies, counted but not analysed';
   const h=$('otherHint');
   if(h) h.innerHTML='Scaleups whose industry falls outside the twelve sectors '+
     'the map analyses, mostly hospitality, health and social care, and personal '+
-    'services. They are <strong>counted but not analysed</strong>: no sector, '+
-    'cluster, investor or funding figure includes them.'+
+    'services. They count towards companies, employees and turnover. '+
+    'Equity, Innovate UK and women-led figures stay twelve-sector only, because '+
+    'no such record exists for these companies and a blank is not a zero. '+
+    'They are <strong>not analysed</strong>: no sector, cluster or investor '+
+    'breakdown includes them.'+
     (S.otherUnmappable? ' A further '+nf(S.otherUnmappable)+' known scaleups '+
       'carry no location at all and cannot be drawn.' : '');
 }
