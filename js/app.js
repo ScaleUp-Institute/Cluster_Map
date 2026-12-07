@@ -278,7 +278,8 @@ const S = {
   /* The scaleups outside the twelve sectors: plotted and counted, and read by
      nothing that aggregates. Kept in their own list rather than as a
      thirteenth sector precisely so they cannot reach a chart by accident. */
-  other:[], otherOn:true, otherUnmappable:0,
+  other:[], otherOn:true,   /* no longer a switch: see otherActive() */
+  otherUnmappable:0,
   ccMode:'seats', ccSeats:new Set(), ccParties:new Set(),
   detailOpen:false, detailUserClosed:false
 };
@@ -425,7 +426,10 @@ const DotLayer = L.Layer.extend({
     // Dots are filled colour only (no outline) — the outline/highlight is added on hover.
     for(let pass=0; pass<2; pass++){
       for(let i=0;i<this._pts.length;i++){ const p=this._pts[i];
-        const isNoise = !fem && byS && p.noise;
+        /* Grey marks "not in a cluster", and is only worth saying while the
+           cluster it is not in is on the map. With the hulls hidden the dot is
+           the only thing left, so it is drawn like any other. */
+        const isNoise = !fem && byS && p.noise && S.displayMode!=='points';
         if((pass===0)!==!!isNoise) continue;
         if(p.lat<b.getSouth()||p.lat>b.getNorth()||p.lng<b.getWest()||p.lng>b.getEast()) continue;
         const pt=m.latLngToLayerPoint([p.lat,p.lng]).subtract(tl);
@@ -447,7 +451,8 @@ const DotLayer = L.Layer.extend({
            few hundred dots rather than 19,000, so there it gets full weight. */
         const r = fem ? 2.5 : (isNoise ? (scoped()?2.6:2.2) : (byS ? 2.9 : (sel ? 2.7 : 1.9)));
         ctx.beginPath(); ctx.arc(pt.x,pt.y, r, 0, 6.283);
-        ctx.fillStyle = p.other ? OTHER_DOT : (fem ? FEM_DOT : (byS ? p.color : BASE_DOT));
+        ctx.fillStyle = p.other ? OTHER_DOT
+          : (fem ? FEM_DOT : (byS ? (isNoise ? NOISE_COLOR : p.color) : BASE_DOT));
         // Base layer (no sector) is a light, even wash; sector view is bold + outlined.
         ctx.globalAlpha = fem ? 0.95 : (isNoise ? (scoped()?0.92:0.8) : (byS ? 0.95 : (sel ? 0.92 : 0.4)));
         ctx.fill();
@@ -729,10 +734,10 @@ function renderMap(){
                                           color:OTHER_DOT, other:true}));
   dotLayer.setData((S.displayMode==='polygons' || !showDots)
     ? otherPts : dotRows.concat(otherPts));
-  // The sector legend and the Points/Polygons/Both switch both only describe the
-  // sector cluster layer, so neither is meaningful until a sector is selected.
+  // The sector legend only describes the sector cluster layer, so it is not
+  // meaningful until a sector is selected. The switch that sat beside it here
+  // is now the hull toggle, which syncHullToggle() shows on the same rule.
   const lgEl=$('legend'); if(lgEl) lgEl.style.display = S.selSectors.size ? '' : 'none';
-  const pill=document.querySelector('.display-pill'); if(pill) pill.style.display = S.selSectors.size ? '' : 'none';
   const femLg=$('female-legend'); if(femLg) femLg.style.display = S.femOnly ? '' : 'none';
   invMarkerLayer.clearLayers();
   // No explicit raise is needed (and L.layerGroup has no bringToFront): pins are
@@ -1961,7 +1966,7 @@ function onFilterChange(o){ o=o||{};
   if(o.region) renderRegionBoundary(); renderEco();
   if(S.conMode!=='off') styleConSelection();
   if(S.areaLevel!=='off') styleAreaSelection();
-  syncOtherBtn(); syncHullToggle();
+  syncHullToggle();
   refreshPrimes(); refreshProcurement();
   // A geographic selection changes what the tabs are drawn from, so whichever
   // one is open has to be redrawn with it rather than waiting to be revisited.
@@ -2084,11 +2089,8 @@ function boot(){
       const b=e.target.closest('button[data-k]'); if(b) clearFilter(b.dataset.k); });
     makeBarDraggable(abar);
   }
-  labelFundingCounts(); syncOriginHint(); syncOtherBtn();
+  labelFundingCounts(); syncOriginHint();
   watchForNewBuild();
-  const otherBtn=$('otherBtn');
-  if(otherBtn) otherBtn.addEventListener('click',()=>{
-    S.otherOn=!S.otherOn; syncOtherBtn(); onFilterChange(); });
   const coSearch=$('coSearch');
   if(coSearch) coSearch.addEventListener('input',()=>{
     S.coQuery=coSearch.value; renderCompanyList(); });
@@ -2540,24 +2542,13 @@ function syncHullToggle(){
     ? 'Draw the cluster outlines again'
     : 'Hide the cluster outlines and leave the company dots';
 }
-function syncOtherBtn(){
-  const sec=$('otherSec'); if(!sec) return;
-  sec.hidden = !S.other.length || scoped();
-  const b=$('otherBtn');
-  if(b) b.setAttribute('aria-pressed', S.otherOn?'true':'false');
-  const m=$('otherMeta');
-  if(m) m.textContent=nf(S.other.length)+' companies, counted but not analysed';
-  const h=$('otherHint');
-  if(h) h.innerHTML='Scaleups whose industry falls outside the twelve sectors '+
-    'the map analyses, mostly hospitality, health and social care, and personal '+
-    'services. They count towards companies, employees and turnover. '+
-    'Equity, Innovate UK and women-led figures stay twelve-sector only, because '+
-    'no such record exists for these companies and a blank is not a zero. '+
-    'They are <strong>not analysed</strong>: no sector, cluster or investor '+
-    'breakdown includes them.'+
-    (S.otherUnmappable? ' A further '+nf(S.otherUnmappable)+' known scaleups '+
-      'carry no location at all and cannot be drawn.' : '');
-}
+/* The Other group had a switch in the rail and a paragraph explaining
+   itself. Both are gone: it is part of the population rather than an overlay,
+   so it is counted whenever the active filters do not rule it out, and
+   otherActive() is the only thing that decides that. S.otherOn stays true and
+   is no longer touched, so that rule reads the same as it did. The split is
+   still on the face of every figure it affects -- "incl. 4,787 other" on the
+   panel and on the Overview and Regions tiles. */
 
 /* ---- tab switching ---- */
 function setTab(t){ S.tab=t;

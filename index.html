@@ -153,16 +153,11 @@
              share one control rather than becoming two rail sections. -->
         <!-- The scaleups outside the twelve sectors. Dots and a count only:
              they feed no chart, table or total anywhere else in the tool. -->
-        <section class="rail-sec collapsible" data-group="other" id="otherSec" hidden>
-          <button class="sec-head sec-toggle" type="button"><h2>Other sectors</h2><span class="chev">▾</span></button>
-          <div class="sec-body">
-            <button type="button" class="toggle-row toggle-btn" id="otherBtn" aria-pressed="true">
-              <span class="tl"><span class="name">Show other sectors</span><span class="meta" id="otherMeta"></span></span>
-              <span class="key"></span>
-            </button>
-            <div class="rail-hint" id="otherHint"></div>
-          </div>
-        </section>
+        <!-- The "Other sectors" section stood here, with a switch and a
+             paragraph under it. The group is part of the scaleup population
+             rather than an overlay to opt into, so it is counted whenever the
+             active filters do not rule it out and there is nothing to switch.
+             Every figure it enters still carries the split on its face. -->
 
         <section class="rail-sec collapsible collapsed" data-group="councils">
           <button class="sec-head sec-toggle" type="button"><h2>Councils &amp; city regions</h2><span class="chev">▾</span></button>
