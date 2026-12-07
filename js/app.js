@@ -266,7 +266,9 @@ const S = {
   // controls the markers. Collapsing the list must not remove them from the map.
   procListOpen:true,
   procBuyerType:'', procMinValue:0, procSme:false, procFramework:false,
-  displayMode: 'both', view: 'clusters', tab:'map', rendered: [], hulls: [], markersShown: false,
+  /* hullDotMode is what displayMode returns to when the clusters are
+     switched back on, so Polygons is not quietly reset to Both. */
+  displayMode: 'both', hullDotMode: 'both', view: 'clusters', tab:'map', rendered: [], hulls: [], markersShown: false,
   focus:{}, compareMode:'regions', compareRegions:new Set(), compareSectors:new Set(),
   conData:null, conMode:'off', conParty:'', conQuery:'', selCon:null, selConIdx:-1,
   /* Councils and city regions. selArea is the code of whichever one is picked,
@@ -2013,14 +2015,18 @@ function boot(){
   $('legendToggle').addEventListener('click',()=>{ const l=$('legend'); const c=l.classList.toggle('collapsed'); $('legendToggle').textContent=c?'Show':'Hide'; });
 
   // display pill
-  /* One switch over the same S.displayMode the hull layer already reads:
-     'both' draws dots and hulls, 'points' draws the dots alone. The third
-     mode, 'polygons', is not offered -- hiding the companies to keep the
-     shape drawn around them is not something anyone has asked for. */
+  /* Two controls over the one S.displayMode the hull layer already reads.
+     The switch moves between 'points' (dots alone) and whichever of the other
+     two was last chosen; the pill chooses between those two. */
   const hullBtn=$('hullToggle');
   if(hullBtn) hullBtn.addEventListener('click',()=>{
-    S.displayMode = (S.displayMode==='points') ? 'both' : 'points';
+    if(S.displayMode==='points'){ S.displayMode = S.hullDotMode || 'both'; }
+    else { S.hullDotMode = S.displayMode; S.displayMode = 'points'; }
     syncHullToggle(); renderMap(); });
+  document.querySelectorAll('#displayPill button').forEach(btn=>
+    btn.addEventListener('click',()=>{
+      S.displayMode = S.hullDotMode = btn.dataset.mode;
+      syncHullToggle(); renderMap(); }));
 
   // ecosystem
   $('ecoSelect').addEventListener('change',renderEco);
@@ -2528,19 +2534,30 @@ function otherAgg(){
 function totalScaleups(mapped){
   return mapped + otherVisible().length;
 }
-/* A hull is only ever drawn with a sector selected, so the switch for it is
-   only shown then. Offering it over an empty map would be a control that
-   changes nothing. */
+/* A hull is only ever drawn with a sector selected, so neither control is
+   shown before then -- over an empty map they would change nothing. The pill
+   goes further and waits for the outlines themselves, because what it says is
+   whether the dots are drawn on top of them. */
 function syncHullToggle(){
-  const b=$('hullToggle'); if(!b) return;
+  const b=$('hullToggle');
   const relevant = S.selSectors.size>0;
-  b.hidden = !relevant;
-  const hidden = (S.displayMode==='points');
-  b.setAttribute('aria-pressed', hidden?'true':'false');
-  b.textContent = hidden ? 'Show clusters' : 'Hide clusters';
-  b.title = hidden
-    ? 'Draw the cluster outlines again'
-    : 'Hide the cluster outlines and leave the company dots';
+  const off = (S.displayMode==='points');
+  if(b){
+    b.hidden = !relevant;
+    b.setAttribute('aria-pressed', off?'true':'false');
+    b.textContent = off ? 'Show clusters' : 'Hide clusters';
+    b.title = off
+      ? 'Draw the cluster outlines again'
+      : 'Hide the cluster outlines and leave the company dots';
+  }
+  const pill=$('displayPill');
+  if(pill){
+    pill.hidden = !relevant || off;
+    pill.querySelectorAll('button').forEach(x=>{
+      if(x.dataset.mode===S.displayMode) x.setAttribute('aria-selected','true');
+      else x.removeAttribute('aria-selected');
+    });
+  }
 }
 /* The Other group had a switch in the rail and a paragraph explaining
    itself. Both are gone: it is part of the population rather than an overlay,

@@ -161,16 +161,30 @@ h2,h3,h4{font-family:var(--font-head);}
 .mapwrap{flex:1; position:relative; min-width:0; overflow:hidden; background:var(--water);}
 #map{position:absolute; inset:0; width:100%; height:100%; background:var(--water);}
 
-/* Sits where the old display-mode pill sat, top-right of the map, and is
-   hidden unless a sector is selected. Pressed state means the hulls are OFF,
-   so the button reads as a switch rather than as a label for what is drawn. */
-.hull-toggle{position:absolute; top:14px; right:14px; z-index:600; appearance:none;
-  background:var(--surface); border:1px solid var(--line); border-radius:9px;
-  box-shadow:var(--shadow-sm); padding:9px 14px; font:600 12px var(--font-body);
-  color:var(--ink-2); cursor:pointer;}
+/* Top-right of the map: the cluster switch, and under it the pill saying what
+   the cluster layer draws. Both are hidden unless a sector is selected, and
+   the pill is hidden again whenever the outlines are off, because then it has
+   nothing to describe. Right-aligned so the two stay flush as their widths
+   change with their labels. */
+.map-switches{position:absolute; top:14px; right:14px; z-index:600;
+  display:flex; flex-direction:column; align-items:flex-end; gap:6px;}
+
+/* Pressed means the hulls are OFF, so the button reads as a switch rather than
+   as a label for what is currently drawn. */
+.hull-toggle{appearance:none; background:var(--surface); border:1px solid var(--line);
+  border-radius:9px; box-shadow:var(--shadow-sm); padding:9px 14px;
+  font:600 12px var(--font-body); color:var(--ink-2); cursor:pointer;}
 .hull-toggle:hover{border-color:var(--accent-ink); color:var(--accent-ink);}
 .hull-toggle[aria-pressed="true"]{background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent-soft);}
 .hull-toggle[hidden]{display:none;}
+
+.display-pill{background:var(--surface); border:1px solid var(--line); border-radius:9px;
+  box-shadow:var(--shadow-sm); padding:5px; display:flex; gap:3px;}
+.display-pill[hidden]{display:none;}
+.display-pill button{appearance:none; border:0; background:transparent; padding:7px 12px;
+  border-radius:6px; font:600 12px var(--font-body); color:var(--muted); cursor:pointer;}
+.display-pill button:hover{color:var(--accent-ink);}
+.display-pill button[aria-selected="true"]{background:var(--accent-soft); color:var(--accent-ink);}
 
 /* Fills the overlay column: at the old 250px cap the longer sector names wrapped
    to three lines each, making this much the tallest thing in the stack. */

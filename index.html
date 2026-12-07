@@ -7,7 +7,7 @@
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css" />
-  <link rel="stylesheet" href="css/styles.css?v=81" />
+  <link rel="stylesheet" href="css/styles.css?v=ffd1af4a" />
 </head>
 <body>
 <div class="app">
@@ -298,12 +298,22 @@
 
       <div class="mapwrap" id="mapwrap">
         <div id="map"></div>
-        <!-- Hides the cluster outlines and leaves the company dots, for reading
-             the individual companies inside a big sector. Shown only while a
-             sector is selected, because that is the only time a hull is drawn.
+        <!-- Two controls, stacked, and both about the cluster layer, so neither
+             is shown until a sector is selected and a hull exists to talk
+             about. The toggle hides the outlines and leaves the company dots,
+             for reading the individual companies inside a big sector. The pill
+             under it only matters while those outlines are drawn, so it appears
+             only then, and says whether the dots are drawn on top of them.
              js/app.js: syncHullToggle(). -->
-        <button class="hull-toggle" id="hullToggle" type="button" hidden
-                aria-pressed="false">Hide clusters</button>
+        <div class="map-switches">
+          <button class="hull-toggle" id="hullToggle" type="button" hidden
+                  aria-pressed="false">Hide clusters</button>
+          <div class="display-pill" id="displayPill" role="group"
+               aria-label="What the cluster layer draws" hidden>
+            <button data-mode="both" type="button" aria-selected="true">Both</button>
+            <button data-mode="polygons" type="button">Polygons</button>
+          </div>
+        </div>
         <div class="map-loading" id="mapLoading"><span class="spin"></span> Loading companies…</div>
         <!-- Every left-hand map overlay lives in one column: the procurement list is
              pinned to the top, the legends stack up from the bottom, and the column
@@ -581,6 +591,6 @@
 
   <!-- Controller (dashboard + map) -->
   <script src="js/gate.js?v=af889295"></script>
-<script src="js/app.js?v=81"></script>
+<script src="js/app.js?v=39d65024"></script>
 </body>
 </html>
