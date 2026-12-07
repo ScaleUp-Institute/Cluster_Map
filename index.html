@@ -303,11 +303,12 @@
 
       <div class="mapwrap" id="mapwrap">
         <div id="map"></div>
-        <div class="display-pill" role="group" aria-label="Display mode" style="display:none;">
-          <button data-mode="points" type="button">Points</button>
-          <button data-mode="polygons" type="button">Polygons</button>
-          <button data-mode="both" type="button" aria-selected="true">Both</button>
-        </div>
+        <!-- Hides the cluster outlines and leaves the company dots, for reading
+             the individual companies inside a big sector. Shown only while a
+             sector is selected, because that is the only time a hull is drawn.
+             js/app.js: syncHullToggle(). -->
+        <button class="hull-toggle" id="hullToggle" type="button" hidden
+                aria-pressed="false">Hide clusters</button>
         <div class="map-loading" id="mapLoading"><span class="spin"></span> Loading companies…</div>
         <!-- Every left-hand map overlay lives in one column: the procurement list is
              pinned to the top, the legends stack up from the bottom, and the column

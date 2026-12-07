@@ -1707,20 +1707,27 @@ function companyVisible(id){ const n=normNum(id); const c=S.byNum[n]; if(!c) ret
   if(sizeActive() && !sizeOk(c)) return false;
   return true; }
 
-/* ---- Primes: firms with multiple UK offices, plotted per office ---- */
+/* ---- Primes: large anchor firms, plotted once at the head office ----
+   The location is the registered office published by Companies House, so
+   it is one address per company from a source anyone can check. It used to
+   be up to five establishments ranked by headcount, which put Boots in
+   Cornwall and Jaguar Land Rover in Pembrokeshire while missing Beeston and
+   Solihull. Wholesale and retail firms are no longer primes at all: their
+   establishments are shops. See exports/prime_hq_review.csv. ---- */
 function primeVisible(p){ if(!S.selSectors.size) return true; if(!p.sectors||!p.sectors.length) return false; return p.sectors.some(s=>S.selSectors.has(s)); }
 function primeLocVisible(loc){ if(!S.selRegions.size) return true; return loc.itl1 && S.selRegions.has(loc.itl1); }
 function primePopup(p,loc){
   return '<div class="popup"><div class="ph">'+esc(p.name)+'</div>'+
     '<div class="row"><span>Company ID</span><b>'+esc(p.id)+'</b></div>'+
-    (loc.la?'<div class="row"><span>Town / area</span><b>'+esc(loc.la)+'</b></div>':'')+
-    '<div class="row"><span>Employees (office)</span><b>'+(loc.employees!=null?compact(loc.employees):'n/a')+'</b></div>'+
-    '<div class="row"><span>Turnover (office)</span><b>'+pMoney(loc.turnover)+'</b></div>'+
+    (loc.la?'<div class="row"><span>Head office</span><b>'+esc(loc.la)+'</b></div>':'')+
+    (loc.postcode?'<div class="row"><span>Postcode</span><b>'+esc(loc.postcode)+'</b></div>':'')+
     '<div class="row"><span>Sector'+((p.sectors||[]).length>1?'s':'')+'</span><b>'+esc((p.sectors||[]).join(', ')||'n/a')+'</b></div>'+
     // In a region build the locations are pruned to the region and n_offices is
     // reset to match, so quoting a UK total here would be quoting a figure the
     // file no longer holds.
-    '<div class="row"><span>'+(scoped()?'Offices in '+esc(SCOPE_LABEL):'Total UK offices')+
+    // n_offices counts UK establishments of every kind, branches and depots
+    // included, so it is not a count of offices and never was.
+    '<div class="row"><span>'+(scoped()?'UK sites in '+esc(SCOPE_LABEL):'UK sites')+
       '</span><b>'+nf(p.n_offices||0)+'</b></div></div>';
 }
 function refreshPrimes(){
@@ -1954,7 +1961,7 @@ function onFilterChange(o){ o=o||{};
   if(o.region) renderRegionBoundary(); renderEco();
   if(S.conMode!=='off') styleConSelection();
   if(S.areaLevel!=='off') styleAreaSelection();
-  syncOtherBtn();
+  syncOtherBtn(); syncHullToggle();
   refreshPrimes(); refreshProcurement();
   // A geographic selection changes what the tabs are drawn from, so whichever
   // one is open has to be redrawn with it rather than waiting to be revisited.
@@ -2001,7 +2008,14 @@ function boot(){
   $('legendToggle').addEventListener('click',()=>{ const l=$('legend'); const c=l.classList.toggle('collapsed'); $('legendToggle').textContent=c?'Show':'Hide'; });
 
   // display pill
-  document.querySelectorAll('.display-pill button').forEach(btn=>btn.addEventListener('click',()=>{ document.querySelectorAll('.display-pill button').forEach(x=>x.removeAttribute('aria-selected')); btn.setAttribute('aria-selected','true'); S.displayMode=btn.dataset.mode; renderMap(); }));
+  /* One switch over the same S.displayMode the hull layer already reads:
+     'both' draws dots and hulls, 'points' draws the dots alone. The third
+     mode, 'polygons', is not offered -- hiding the companies to keep the
+     shape drawn around them is not something anyone has asked for. */
+  const hullBtn=$('hullToggle');
+  if(hullBtn) hullBtn.addEventListener('click',()=>{
+    S.displayMode = (S.displayMode==='points') ? 'both' : 'points';
+    syncHullToggle(); renderMap(); });
 
   // ecosystem
   $('ecoSelect').addEventListener('change',renderEco);
@@ -2512,6 +2526,20 @@ function otherAgg(){
 function totalScaleups(mapped){
   return mapped + otherVisible().length;
 }
+/* A hull is only ever drawn with a sector selected, so the switch for it is
+   only shown then. Offering it over an empty map would be a control that
+   changes nothing. */
+function syncHullToggle(){
+  const b=$('hullToggle'); if(!b) return;
+  const relevant = S.selSectors.size>0;
+  b.hidden = !relevant;
+  const hidden = (S.displayMode==='points');
+  b.setAttribute('aria-pressed', hidden?'true':'false');
+  b.textContent = hidden ? 'Show clusters' : 'Hide clusters';
+  b.title = hidden
+    ? 'Draw the cluster outlines again'
+    : 'Hide the cluster outlines and leave the company dots';
+}
 function syncOtherBtn(){
   const sec=$('otherSec'); if(!sec) return;
   sec.hidden = !S.other.length || scoped();
@@ -2613,6 +2641,27 @@ function geoScope(){
    area or seat when one is picked, so a tab cannot contradict the panel beside
    it. The tab's own controls then narrow further inside that. */
 function scopeBase(){ const g=geoScope(); return g ? S.all.filter(g.test) : S.all; }
+/* What the Other group adds to a dashboard tab, under that tab's own focus.
+   These companies carry a count, a headcount and a turnover and nothing else.
+   A sector focus is a question they cannot answer, so it takes them off, the
+   same rule otherActive() applies on the map; a region focus keeps them,
+   because a region is one of the three things they do have. */
+function focusOtherAgg(f){
+  const none={n:0,emp:0,turn:0};
+  if(!S.otherOn || !S.other.length || scoped()) return none;
+  if(f && f.s) return none;
+  const R=focusRegions(f);
+  let n=0, emp=0, turn=0;
+  for(const o of S.other){
+    if(R.length && (!o.region || R.indexOf(o.region)<0)) continue;
+    n++; emp+=o.employees; turn+=o.turnover;
+  }
+  return {n:n, emp:emp, turn:turn};
+}
+/* The suffix that marks a tile the Other group is NOT in, so a reader never
+   has to guess which of two numbers on one row covers which population. */
+function only12Note(o){ return o.n ? ', 12 sectors' : ''; }
+
 function fLists(f){
   const base=scopeBase();
   const R=focusRegions(f), inR = R.length ? (c=>R.indexOf(c.region)>=0) : (()=>true);
@@ -2653,8 +2702,14 @@ function renderChips(tab){ const f=xf(tab), el=$(tab+'Active'); if(!el) return; 
 
 /* ---- Overview ---- */
 function renderOverview(){ const f=xf('overview'), L=fLists(f), s=aggregate(L.k);
-  $('ovKpis').innerHTML = kpiCard(nf(s.n),'Companies') + kpiCard(compact(s.emp),'Employees') + kpiCard(money(s.turn),'Turnover') +
-    kpiCard(money(s.inv),'Equity raised') + kpiCard(money(s.iuk),'Innovate UK grant') + kpiCard(s.femPct.toFixed(1)+'%','Women-led');
+  const o=focusOtherAgg(f), m12=only12Note(o);
+  $('ovKpis').innerHTML =
+    kpiCard(nf(s.n+o.n),'Companies', o.n?'incl. '+nf(o.n)+' other':'') +
+    kpiCard(compact(s.emp+o.emp),'Employees', o.n?'incl. '+compact(o.emp)+' other':'') +
+    kpiCard(money(s.turn+o.turn),'Turnover', o.n?'incl. '+money(o.turn)+' other':'') +
+    kpiCard(money(s.inv),'Equity raised','raised'+m12) +
+    kpiCard(money(s.iuk),'Innovate UK grant','grants'+m12) +
+    kpiCard(s.femPct.toFixed(1)+'%','Women-led','of companies'+m12);
   const bySec=aggBySector(L.s); const secK=S.sectors.filter(k=>bySec[k]);
   doughnut('ovSectorDoughnut', secK, secK.map(k=>bySec[k].n), hlColors(secK,k=>SECTOR_COLORS[k]||'#888',f.s), nf, i=>{ f.s=(f.s===secK[i]?null:secK[i]); focusTab('overview'); });
   const regRows=topEntries(mapVal(aggByRegion(L.r),o=>o.n),12), regKeys=regRows.map(r=>r[0]);
@@ -2711,8 +2766,18 @@ function renderSectorsDash(){ const f=xf('sectors'), L=fLists(f), s=aggregate(L.
 
 /* ---- Regions ---- */
 function renderRegionsDash(){ const f=xf('regions'), L=fLists(f), s=aggregate(L.k);
-  const kb=aggByRegion(L.k), topReg=topEntries(mapVal(kb,o=>o.n),1)[0];
-  $('regKpis').innerHTML = kpiCard(nf(s.n),'Companies') + kpiCard(compact(s.emp),'Employees') + kpiCard(money(s.turn),'Turnover') +
+  const kb=aggByRegion(L.k);
+  const oa=focusOtherAgg(f);
+  /* The largest region has to be decided on the same population the headline
+     counts, or the tile names one region and the bar chart beside it another. */
+  const regN={};
+  Object.keys(kb).forEach(k=>{ regN[k]=kb[k].n; });
+  if(oa.n) for(const c of S.other){ if(c.region) regN[c.region]=(regN[c.region]||0)+1; }
+  const topReg=topEntries(regN,1)[0];
+  $('regKpis').innerHTML =
+    kpiCard(nf(s.n+oa.n),'Companies', oa.n?'incl. '+nf(oa.n)+' other':'') +
+    kpiCard(compact(s.emp+oa.emp),'Employees', oa.n?'incl. '+compact(oa.emp)+' other':'') +
+    kpiCard(money(s.turn+oa.turn),'Turnover', oa.n?'incl. '+money(oa.turn)+' other':'') +
     kpiCard(topReg?regionShort(topReg[0]):'—','Largest region', topReg?nf(topReg[1])+' companies':'');
   const byReg=aggByRegion(L.r);
   const chart=(cid,sel,col,fmt)=>{ const rows=ITL1_ORDER.filter(k=>byReg[k]).map(k=>[k,sel(byReg[k])]).sort((a,b)=>b[1]-a[1]), kk=rows.map(r=>r[0]);
