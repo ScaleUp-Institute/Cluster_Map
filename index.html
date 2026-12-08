@@ -120,7 +120,7 @@
               </div>
             </div>
             <div class="rng" id="rngGrow">
-              <div class="rng-head"><span class="rng-title"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.6 6 7.4l2.6 2.4L13.4 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.4 4.6h3v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Avg. growth rate</span><b class="rng-val">Any</b></div>
+              <div class="rng-head"><span class="rng-title"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.6 6 7.4l2.6 2.4L13.4 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.4 4.6h3v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Employment growth</span><b class="rng-val">Any</b></div>
               <div class="rng-track">
                 <div class="rng-fill"></div>
                 <input type="range" class="rng-lo" min="0" step="1" value="0" aria-label="Minimum annual growth">
@@ -131,10 +131,29 @@
                 <span class="rng-dash">to</span>
                 <input type="text" class="rng-max" inputmode="decimal" placeholder="Max" aria-label="Growth a year, exact value">
               </div>
-              <div class="rng-src">Three-year employment growth.</div>
+              <div class="rng-src">Three-year employment growth. On record for 96% of companies.</div>
+            </div>
+            <!-- The same three-year window on turnover rather than headcount.
+                 Kept as its own slider because the two cover very different
+                 numbers of companies, and both drop a company that has no
+                 figure — so the coverage line under each one is not decoration.
+                 js/app.js: rangeCfg('rngTGrow'). -->
+            <div class="rng" id="rngTGrow">
+              <div class="rng-head"><span class="rng-title"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.6 6 7.4l2.6 2.4L13.4 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.4 4.6h3v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.6 3.4h2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Turnover growth</span><b class="rng-val">Any</b></div>
+              <div class="rng-track">
+                <div class="rng-fill"></div>
+                <input type="range" class="rng-lo" min="0" step="1" value="0" aria-label="Minimum annual turnover growth">
+                <input type="range" class="rng-hi" min="0" step="1" aria-label="Maximum annual turnover growth">
+              </div>
+              <div class="rng-nums">
+                <input type="text" class="rng-min" inputmode="decimal" placeholder="Min" aria-label="Turnover growth a year, exact value">
+                <span class="rng-dash">to</span>
+                <input type="text" class="rng-max" inputmode="decimal" placeholder="Max" aria-label="Turnover growth a year, exact value">
+              </div>
+              <div class="rng-src">Three-year turnover growth. On record for 40% of companies, so a bound here takes the rest off the map.</div>
             </div>
             <div class="rng-foot">
-              <button class="linkbtn" id="sizeReset" type="button">Reset all three</button>
+              <button class="linkbtn" id="sizeReset" type="button">Reset all four</button>
             </div>
           </div>
         </section>
@@ -591,6 +610,6 @@
 
   <!-- Controller (dashboard + map) -->
   <script src="js/gate.js?v=af889295"></script>
-<script src="js/app.js?v=39d65024"></script>
+<script src="js/app.js?v=abe89a2f"></script>
 </body>
 </html>

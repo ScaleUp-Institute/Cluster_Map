@@ -257,6 +257,7 @@ const S = {
   turnMin:TURN_STOPS[0], turnMax:Infinity,
   empMin:EMP_STOPS[0],   empMax:Infinity,
   growMin:-Infinity,     growMax:Infinity,
+  tgrowMin:-Infinity,    tgrowMax:Infinity,
   /* "Any funding received" — the broad version of the investor rail. True when a
      company raised equity, took a grant, or has a named investor. */
   fundAny:false,
@@ -523,6 +524,10 @@ getJSON('data/master.json').then(M=>{
       // Three-year employment CAGR as a whole percent, or null where the company
       // has no usable figure. null is NOT zero growth -- see tools/build_growth.py.
       growth:(F.growth!=null ? r[F.growth] : null),
+      // The same three-year window on turnover instead of headcount. Present
+      // for far fewer companies: a turnover rate needs a turnover reported in
+      // two sets of accounts, and most small-company filings state none.
+      tgrowth:(F.tgrowth!=null ? r[F.tgrowth] : null),
       // investment = EQUITY only; funding = every funding type combined
       // (equity + debt + grants, incl. Innovate UK). See tools/build_funding.py.
       investment:r[F.investment], funding:(r[F.funding]||r[F.investment]||0), iuk:r[F.iuk],
@@ -618,8 +623,10 @@ function rangeOpen(id){
   const cf=rangeCfg(id);
   return S[cf.min]<=cf.stops[0] && S[cf.max]===Infinity;
 }
-function sizeActive(){ return ['rngTurn','rngEmp','rngGrow'].some(id=>!rangeOpen(id)); }
+const SIZE_RANGES = ['rngTurn','rngEmp','rngGrow','rngTGrow'];
+function sizeActive(){ return SIZE_RANGES.some(id=>!rangeOpen(id)); }
 function growthActive(){ return !rangeOpen('rngGrow'); }
+function tGrowthActive(){ return !rangeOpen('rngTGrow'); }
 /* A company with no figure on file carries 0, which is not the same as "£0 of
    turnover". It therefore passes while the lower handle is at 0 and drops out
    the moment a floor is set — the rail says so underneath the slider. */
@@ -632,6 +639,13 @@ function sizeOk(c){
     // growth band and drops out.
     if(c.growth==null) return false;
     if(c.growth<S.growMin || c.growth>S.growMax) return false;
+  }
+  if(tGrowthActive()){
+    // Same rule, and it bites harder here: only 40% of the map carries a
+    // turnover growth rate, so a floor on this one is a much bigger cut than
+    // the same floor on employment. The rail says so under the slider.
+    if(c.tgrowth==null) return false;
+    if(c.tgrowth<S.tgrowMin || c.tgrowth>S.tgrowMax) return false;
   }
   return true;
 }
@@ -900,7 +914,8 @@ map.on('mouseout', ()=>{
 /* ============================================================== SIZE SLIDERS */
 function rangeCfg(id){
   if(id==='rngTurn') return {stops:TURN_STOPS,   min:'turnMin', max:'turnMax', kind:'money', title:'Turnover'};
-  if(id==='rngGrow') return {stops:GROWTH_STOPS, min:'growMin', max:'growMax', kind:'pct',   title:'Growth rate'};
+  if(id==='rngGrow')  return {stops:GROWTH_STOPS, min:'growMin',  max:'growMax',  kind:'pct', title:'Employment growth'};
+  if(id==='rngTGrow') return {stops:GROWTH_STOPS, min:'tgrowMin', max:'tgrowMax', kind:'pct', title:'Turnover growth'};
   return {stops:EMP_STOPS, min:'empMin', max:'empMax', kind:'count', title:'Employees'};
 }
 /* Accepts what a person would actually type: 25m, 1.5bn, 10k, 250, -5. */
@@ -940,7 +955,7 @@ function rangeLabel(id){
   return {full:false, text:stopText(lo,cf.kind)+' – '+stopText(hi,cf.kind)};
 }
 function sizeLabelShort(){
-  return ['rngTurn','rngEmp','rngGrow'].map(id=>{ const l=rangeLabel(id);
+  return SIZE_RANGES.map(id=>{ const l=rangeLabel(id);
     return l.full ? null : rangeCfg(id).title.toLowerCase()+' '+l.text; }).filter(Boolean).join(', ');
 }
 function syncRange(id){
@@ -1004,7 +1019,8 @@ function resetSize(){
   S.turnMin=TURN_STOPS[0]; S.turnMax=Infinity;
   S.empMin=EMP_STOPS[0];   S.empMax=Infinity;
   S.growMin=-Infinity;     S.growMax=Infinity;
-  ['rngTurn','rngEmp','rngGrow'].forEach(syncRange);
+  S.tgrowMin=-Infinity;    S.tgrowMax=Infinity;
+  SIZE_RANGES.forEach(syncRange);
 }
 
 /* ========================================================== FUNDING CONTROLS */
@@ -1052,7 +1068,7 @@ function activeChips(){
   S.selRegions.forEach(r=>out.push({k:'reg|'+r, t:regionShort(r)}));
   if(S.femOnly)  out.push({k:'fem', t:'Women-led'});
   if(S.fundAny)  out.push({k:'fund', t:'Any funding'});
-  ['rngTurn','rngEmp','rngGrow'].forEach(id=>{ const l=rangeLabel(id);
+  SIZE_RANGES.forEach(id=>{ const l=rangeLabel(id);
     if(!l.full) out.push({k:'size|'+id, t:rangeCfg(id).title+' '+l.text}); });
   S.invCats.forEach(k=>{ const c=CATS[k]; if(c) out.push({k:'cat|'+k, t:c.label}); });
   S.invTypes.forEach(t=>out.push({k:'type|'+t, t:t}));
@@ -2081,7 +2097,7 @@ function boot(){
   renderTypeField();
 
   // size sliders, the broad funding toggle, and the funding-flag buttons
-  wireRange('rngTurn'); wireRange('rngEmp'); wireRange('rngGrow');
+  SIZE_RANGES.forEach(wireRange);
   const szReset=$('sizeReset');
   if(szReset) szReset.addEventListener('click',()=>{ resetSize(); onFilterChange(); });
   const fundBtn=$('fundAnyBtn');
