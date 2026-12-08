@@ -1730,19 +1730,24 @@ function companyVisible(id){ const n=normNum(id); const c=S.byNum[n]; if(!c) ret
   if(sizeActive() && !sizeOk(c)) return false;
   return true; }
 
-/* ---- Primes: large anchor firms, plotted once at the head office ----
-   The location is the registered office published by Companies House, so
-   it is one address per company from a source anyone can check. It used to
-   be up to five establishments ranked by headcount, which put Boots in
-   Cornwall and Jaguar Land Rover in Pembrokeshire while missing Beeston and
-   Solihull. Wholesale and retail firms are no longer primes at all: their
-   establishments are shops. See exports/prime_hq_review.csv. ---- */
+/* ---- Primes: large anchor firms, plotted at every UK site on file ----
+   A prime is drawn once per location, so a company with sites in several
+   regions appears in each. Plotting only the registered office was tried and
+   reverted: it put every creative prime in London and the South East, because
+   ITV and BBC Studios are registered there and work in Manchester, Bristol
+   and Cardiff. Wholesale and retail firms are not primes at all -- there the
+   extra pins were shops, which is the case this rule does not cover. See
+   exports/prime_hq_review.csv. ---- */
 function primeVisible(p){ if(!S.selSectors.size) return true; if(!p.sectors||!p.sectors.length) return false; return p.sectors.some(s=>S.selSectors.has(s)); }
 function primeLocVisible(loc){ if(!S.selRegions.size) return true; return loc.itl1 && S.selRegions.has(loc.itl1); }
 function primePopup(p,loc){
   return '<div class="popup"><div class="ph">'+esc(p.name)+'</div>'+
     '<div class="row"><span>Company ID</span><b>'+esc(p.id)+'</b></div>'+
-    (loc.la?'<div class="row"><span>Head office</span><b>'+esc(loc.la)+'</b></div>':'')+
+    // One pin means the only address on file, so it is the head office;
+    // several means this is one site among them and naming it that would be
+    // wrong on all but one pin.
+    (loc.la?'<div class="row"><span>'+((p.locations||[]).length>1?'Location':'Head office')+
+      '</span><b>'+esc(loc.la)+'</b></div>':'')+
     (loc.postcode?'<div class="row"><span>Postcode</span><b>'+esc(loc.postcode)+'</b></div>':'')+
     '<div class="row"><span>Sector'+((p.sectors||[]).length>1?'s':'')+'</span><b>'+esc((p.sectors||[]).join(', ')||'n/a')+'</b></div>'+
     // In a region build the locations are pruned to the region and n_offices is
