@@ -555,7 +555,12 @@ getJSON('data/master.json').then(M=>{
     S.other=(M.other||[]).map(r=>({
       num:r[oi.num], name:r[oi.name], lat:r[oi.lat], lng:r[oi.lng],
       region:(r[oi.region]>=0 && M.regions[r[oi.region]])||null,
-      employees:r[oi.employees]||0, turnover:r[oi.turnover]||0 }));
+      employees:r[oi.employees]||0, turnover:r[oi.turnover]||0,
+      // Same three-year rates as the twelve sectors, and null still means no
+      // figure rather than no growth, so sizeOk() can treat these companies
+      // exactly like any other instead of taking them off the map.
+      growth:(oi.growth!=null ? r[oi.growth] : null),
+      tgrowth:(oi.tgrowth!=null ? r[oi.tgrowth] : null) }));
     S.otherUnmappable=(M.meta&&M.meta.unmappable)||0;
   })();
   // A region build announces itself here; see SCOPE above.
@@ -2533,13 +2538,22 @@ function renderCompanyList(){
    taken off rather than silently implied to match it. */
 function otherActive(){
   return S.otherOn && S.other.length && !S.selSectors.size && !investorActive()
-         && !S.femOnly && !S.fundAny && !sizeActive()
+         && !S.femOnly && !S.fundAny
          && S.selCon==null && S.selArea==null;
 }
+/* Size filters used to take the whole group off, on the grounds that these
+   companies do not carry the data. They do: headcount and turnover were
+   always here, and the two growth rates are now carried as well, because
+   company_growth.csv is keyed on company number and never knew about the
+   sector filter. So a size filter is answered rather than dodged, and a
+   growth floor returns the same companies here as the workbook does. */
 function otherVisible(){
   if(!otherActive()) return [];
-  if(!S.selRegions.size) return S.other;
-  return S.other.filter(o=>o.region && S.selRegions.has(o.region));
+  const size=sizeActive();
+  return S.other.filter(o=>{
+    if(S.selRegions.size && (!o.region || !S.selRegions.has(o.region))) return false;
+    return !size || sizeOk(o);
+  });
 }
 /* What the visible Other dots add up to. Only the three measures these
    companies actually carry: a count, a headcount and a turnover. There is no
